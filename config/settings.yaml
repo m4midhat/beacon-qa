@@ -1,0 +1,56 @@
+# Beacon QA — runtime settings. No secrets in this file; those live in
+# config/credentials.yaml (see credentials.example.yaml for the template).
+
+model:
+  # Any tag you've pulled locally with `ollama pull <tag>` works here.
+  # llama3.1:8b is the default because it's a good balance of speed and
+  # instruction-following on a laptop with no GPU to spare.
+  name: "llama3.1:8b"
+  host: "http://localhost:11434"
+  temperature: 0.2
+  # Context window to assume for the model, used only for the usage budget
+  # below — set it to whatever the tag above actually supports.
+  context_window_tokens: 32768
+
+session_budget:
+  # Soft ceiling on how much of the model's context window one pipeline run
+  # is allowed to spend. The run stops cleanly and writes out whatever
+  # artifacts are already finished once it crosses this percentage, rather
+  # than pushing on and risking truncated output.
+  max_usage_percent: 80
+  warn_at_percent: 65
+
+paths:
+  best_practices_dir: "docs"
+  output_dir: "output"
+  state_dir: "state"
+  log_dir: "logs"
+
+workflow:
+  # The exact phrase the coordinator looks for to end the run. Keep this
+  # distinctive so it never shows up by accident in generated content.
+  completion_phrase: "BEACON_RUN_COMPLETE"
+  max_turns: 40
+  # If true, a run that still has open clarification questions will pause
+  # and wait on stdin instead of guessing and moving on.
+  pause_for_clarifications: true
+
+exporters:
+  excel: true
+  csv: true
+  markdown: true
+  testrail: false   # flip on once config/credentials.yaml has testrail filled in
+
+testrail:
+  # Map our fields to custom field names in your TestRail instance, if you
+  # want severity/tags/platform carried over. Leave blank to skip a field —
+  # TestRail will reject the upload if a name here doesn't exist there.
+  custom_field_map:
+    severity: ""
+    tags: ""
+    platform: ""
+
+figma:
+  # Optional. Leave blank to skip UI/UX test case generation entirely.
+  enabled: false
+  file_key: ""
