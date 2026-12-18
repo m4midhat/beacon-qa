@@ -40,17 +40,22 @@ class StateRoundTripTests(unittest.TestCase):
             second.save(state_dir)
             self.assertEqual(WorkflowState.latest_run_id(state_dir), second.run_id)
 
-    def test_unresolved_questions_filters_answered(self):
-        from beacon_qa.state import ClarifyingQuestion
-
+    def test_all_test_cases_combines_functional_and_ui_ux_sets(self):
         state = WorkflowState()
-        state.clarifying_questions = [
-            ClarifyingQuestion(question="Is this answered?", answer="Yes"),
-            ClarifyingQuestion(question="Is this not?", answer=None),
+        state.test_cases = [
+            TestCase(
+                id="TC-001", title="Functional case", preconditions="", steps=[],
+                expected_result="", tags=[], severity="Medium", priority="P2", platform="web",
+            )
         ]
-        unresolved = state.unresolved_questions()
-        self.assertEqual(len(unresolved), 1)
-        self.assertEqual(unresolved[0].question, "Is this not?")
+        state.ui_ux_cases = [
+            TestCase(
+                id="UX-001", title="UI case", preconditions="", steps=[],
+                expected_result="", tags=["ui_ux"], severity="Low", priority="P3", platform="web",
+            )
+        ]
+        combined = state.all_test_cases()
+        self.assertEqual([tc.id for tc in combined], ["TC-001", "UX-001"])
 
 
 if __name__ == "__main__":

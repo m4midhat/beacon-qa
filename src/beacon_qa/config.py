@@ -41,7 +41,7 @@ _DEFAULTS: dict[str, Any] = {
         "name": "llama3.1:8b",
         "host": "http://localhost:11434",
         "temperature": 0.2,
-        "context_window_tokens": 32768,
+        "context_window_tokens": 65536,
     },
     "session_budget": {"max_usage_percent": 80, "warn_at_percent": 65},
     "paths": {
@@ -53,7 +53,6 @@ _DEFAULTS: dict[str, Any] = {
     "workflow": {
         "completion_phrase": "BEACON_RUN_COMPLETE",
         "max_turns": 40,
-        "pause_for_clarifications": True,
     },
     "exporters": {"excel": True, "csv": True, "markdown": True, "testrail": False},
     "figma": {"enabled": False, "file_key": ""},
@@ -109,10 +108,6 @@ class Settings:
     @property
     def max_turns(self) -> int:
         return self.raw["workflow"]["max_turns"]
-
-    @property
-    def pause_for_clarifications(self) -> bool:
-        return self.raw["workflow"]["pause_for_clarifications"]
 
     def path(self, key: str) -> Path:
         value = Path(self.raw["paths"][key])

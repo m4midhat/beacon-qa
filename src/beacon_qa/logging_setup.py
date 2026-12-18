@@ -1,9 +1,9 @@
 """Routes every run's logging to a file under logs/, not the console.
 
-The console stays reserved for the clarification prompts and the short
-progress line printed between stages; everything else — agent turns, model
-calls, exporter activity — goes to the log file so a run can be handed to
-someone else for troubleshooting without re-running it.
+The console stays reserved for the short progress line printed between
+stages; everything else — agent turns, model calls, exporter activity —
+goes to the log file so a run can be handed to someone else for
+troubleshooting without re-running it.
 """
 
 from __future__ import annotations

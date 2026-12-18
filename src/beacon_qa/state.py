@@ -17,7 +17,6 @@ from typing import Any, Literal
 
 Stage = Literal[
     "intake",
-    "clarification",
     "user_flows",
     "test_plan",
     "test_cases",
@@ -28,7 +27,6 @@ Stage = Literal[
 
 STAGE_ORDER: list[Stage] = [
     "intake",
-    "clarification",
     "user_flows",
     "test_plan",
     "test_cases",
@@ -36,17 +34,6 @@ STAGE_ORDER: list[Stage] = [
     "export",
     "done",
 ]
-
-
-@dataclass
-class ClarifyingQuestion:
-    question: str
-    answer: str | None = None
-    raised_by: str = "clarification-specialist"
-
-    @property
-    def resolved(self) -> bool:
-        return bool(self.answer)
 
 
 @dataclass
@@ -91,7 +78,6 @@ class WorkflowState:
     source_paths: list[str] = field(default_factory=list)
     requirements_text: str = ""
     project_profile: ProjectProfile = field(default_factory=ProjectProfile)
-    clarifying_questions: list[ClarifyingQuestion] = field(default_factory=list)
     user_flows_markdown: str = ""
     test_plan_markdown: str = ""
     test_cases: list[TestCase] = field(default_factory=list)
@@ -103,9 +89,6 @@ class WorkflowState:
 
     def advance(self, stage: Stage) -> None:
         self.stage = stage
-
-    def unresolved_questions(self) -> list[ClarifyingQuestion]:
-        return [q for q in self.clarifying_questions if not q.resolved]
 
     def all_test_cases(self) -> list[TestCase]:
         return [*self.test_cases, *self.ui_ux_cases]
@@ -119,9 +102,6 @@ class WorkflowState:
     def from_dict(cls, data: dict[str, Any]) -> "WorkflowState":
         data = dict(data)
         data["project_profile"] = ProjectProfile(**data.get("project_profile", {}))
-        data["clarifying_questions"] = [
-            ClarifyingQuestion(**q) for q in data.get("clarifying_questions", [])
-        ]
         data["test_cases"] = [TestCase(**tc) for tc in data.get("test_cases", [])]
         data["ui_ux_cases"] = [TestCase(**tc) for tc in data.get("ui_ux_cases", [])]
         return cls(**data)

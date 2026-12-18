@@ -14,13 +14,6 @@ from .stage_runner import run_stage_chat
 _APPROVAL_PHRASE = "FLOW_APPROVED"
 
 
-def _answered_questions_block(state: WorkflowState) -> str:
-    if not state.clarifying_questions:
-        return "No open questions were raised."
-    lines = [f"- {q.question}\n  Answer: {q.answer}" for q in state.clarifying_questions]
-    return "\n".join(lines)
-
-
 async def run(state: WorkflowState, model_client, best_practices_dir: Path, usage_tracker: UsageTracker) -> None:
     house_format = load_best_practices(best_practices_dir, "user_flow")
     writer = build_agent(
@@ -39,8 +32,6 @@ async def run(state: WorkflowState, model_client, best_practices_dir: Path, usag
     task = (
         "Requirements brief:\n\n"
         f"{state.requirements_text}\n\n"
-        "Answers to earlier clarifying questions:\n\n"
-        f"{_answered_questions_block(state)}\n\n"
         "Write the user flows."
     )
 

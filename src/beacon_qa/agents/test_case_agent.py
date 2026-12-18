@@ -9,7 +9,7 @@ from pathlib import Path
 from ..agent_factory import build_agent, load_best_practices
 from ..state import WorkflowState
 from ..usage_tracker import UsageTracker
-from .case_parsing import extract_json_array, to_test_cases
+from .case_parsing import merge_raw_cases, to_test_cases
 from .stage_runner import run_stage_chat
 
 _APPROVAL_PHRASE = "CASES_APPROVED"
@@ -34,9 +34,12 @@ def _coverage_instructions(state: WorkflowState) -> str:
         required.append("database")
     return (
         "Testing types this project needs covered: " + ", ".join(required) + ".\n\n"
-        "If the reviewer asks for additions, respond with the complete, "
-        "updated JSON array — every case so far plus the new ones — not just "
-        "the new cases on their own."
+        "If the reviewer asks for additions or fixes, respond with only the "
+        "new or corrected cases — not the whole batch again. Give every case "
+        "a stable `id`, and if you're correcting one you already wrote, reuse "
+        "its exact id so it's recognized as a replacement rather than a "
+        "duplicate; a brand new case gets a new id that doesn't collide with "
+        "an earlier one."
     )
 
 
@@ -62,5 +65,5 @@ async def run(state: WorkflowState, model_client, best_practices_dir: Path, usag
     result = await run_stage_chat(
         [writer, reviewer], task, _APPROVAL_PHRASE, usage_tracker, max_messages=10,
     )
-    raw_cases = extract_json_array(result.last_from("test_case_writer"))
+    raw_cases = merge_raw_cases(result.all_from("test_case_writer"))
     state.test_cases = to_test_cases(raw_cases, id_prefix="TC")

@@ -1,10 +1,13 @@
 """The coordinator — walks a run through each stage in order, saving state
-after every stage so the run can be resumed, and stopping cleanly if the
-session usage budget is crossed before everything is finished.
+and flushing the test plan and test cases to disk after every stage so the
+run can be resumed and nothing already written is lost if it's
+interrupted or stopped early, whether that's a crash or the usage ceiling
+below being crossed partway through.
 
 This is the "autonomous" part of the pipeline: once it's started, nothing
-after intake needs a person at the keyboard except answering the
-clarification questions, which is the one deliberate pause point.
+needs a person at the keyboard — every agent either states an assumption
+in its own output where the brief is silent, or leaves a reviewer's note
+for the next pass, rather than stopping to ask.
 """
 
 from __future__ import annotations
@@ -12,7 +15,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from .agents import (
-    clarifier_agent,
     figma_ui_agent,
     requirements_agent,
     test_case_agent,
@@ -53,21 +55,35 @@ def _collect_requirements_text(source_paths: list[str], settings: Settings) -> s
     return combine(documents)
 
 
-def _run_exports(state: WorkflowState, settings: Settings) -> None:
-    output_dir = settings.path("output_dir") / state.run_id
-    all_cases = state.all_test_cases()
+def _flush_file_exports(state: WorkflowState, settings: Settings) -> None:
+    """Writes the test plan and test cases (and user flows) to disk right
+    after each one is produced, instead of waiting for the whole run to
+    finish. A run that's interrupted or hits the usage ceiling partway
+    through still leaves real, readable files for every stage that
+    completed — not just the JSON state snapshot.
 
-    if settings.exporter_enabled("excel"):
-        path = excel_exporter.export(all_cases, output_dir / "test_cases.xlsx")
-        state.exported_files.append(str(path))
-    if settings.exporter_enabled("csv"):
-        path = csv_exporter.export(all_cases, output_dir / "test_cases.csv")
-        state.exported_files.append(str(path))
+    Re-running this after each stage simply overwrites the same files with
+    whatever's available so far, so nothing already written is ever lost.
+    """
+    output_dir = settings.path("output_dir") / state.run_id
+    written: list[str] = []
+
     if settings.exporter_enabled("markdown"):
-        paths = md_exporter.export(state, output_dir)
-        state.exported_files.extend(str(p) for p in paths)
+        written.extend(str(p) for p in md_exporter.export(state, output_dir))
+
+    all_cases = state.all_test_cases()
+    if all_cases:
+        if settings.exporter_enabled("excel"):
+            written.append(str(excel_exporter.export(all_cases, output_dir / "test_cases.xlsx")))
+        if settings.exporter_enabled("csv"):
+            written.append(str(csv_exporter.export(all_cases, output_dir / "test_cases.csv")))
+
+    state.exported_files = written
+
+
+def _upload_to_testrail(state: WorkflowState, settings: Settings) -> None:
     if settings.exporter_enabled("testrail") and settings.credentials.has("testrail"):
-        count = testrail_uploader.upload(all_cases, settings)
+        count = testrail_uploader.upload(state.all_test_cases(), settings)
         logger.info("pushed %d case(s) to TestRail", count)
 
 
@@ -110,33 +126,37 @@ async def run_pipeline(
 
             if stage == "intake":
                 state.requirements_text = _collect_requirements_text(state.source_paths, settings)
-                state.advance("clarification")
-
-            elif stage == "clarification":
                 await requirements_agent.run(state, model_client, usage_tracker)
-                has_questions = await clarifier_agent.run(state, model_client, usage_tracker)
-                if has_questions and settings.pause_for_clarifications:
-                    clarifier_agent.collect_answers_from_stdin(state)
                 state.advance("user_flows")
 
             elif stage == "user_flows":
                 await user_flow_agent.run(state, model_client, best_practices_dir, usage_tracker)
                 state.advance("test_plan")
+                _flush_file_exports(state, settings)
 
             elif stage == "test_plan":
                 await test_plan_agent.run(state, model_client, best_practices_dir, usage_tracker)
                 state.advance("test_cases")
+                _flush_file_exports(state, settings)
 
             elif stage == "test_cases":
                 await test_case_agent.run(state, model_client, best_practices_dir, usage_tracker)
+                if not state.test_cases:
+                    logger.warning("test_cases stage produced no parseable cases — see the log above for why")
+                    print("   no test cases came out of this stage — check the log for the model's raw response")
                 state.advance("ui_ux_cases")
+                _flush_file_exports(state, settings)
 
             elif stage == "ui_ux_cases":
                 await figma_ui_agent.run(state, model_client, settings, usage_tracker)
+                if settings.figma_enabled and not state.ui_ux_cases:
+                    logger.warning("ui_ux_cases stage produced no parseable cases — see the log above for why")
+                    print("   no UI/UX cases came out of this stage — check the log for the model's raw response")
                 state.advance("export")
+                _flush_file_exports(state, settings)
 
             elif stage == "export":
-                _run_exports(state, settings)
+                _upload_to_testrail(state, settings)
                 state.advance("done")
 
             state.usage_summary = usage_tracker.summary()

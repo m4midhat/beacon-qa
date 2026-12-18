@@ -14,8 +14,7 @@ reading the last one's output plus a shared set of house standards:
 
 ```mermaid
 flowchart TD
-    A[Requirements analyst] -->|organized brief + project profile| B[Clarification specialist]
-    B -->|open questions, answered by you| C[User flow writer + reviewer]
+    A[Requirements analyst] -->|organized brief + project profile| C[User flow writer + reviewer]
     C -->|approved user flows| D[Test plan author + reviewer]
     D -->|approved test plan| E[Test case writer + reviewer]
     E -->|approved test cases| F{Figma file configured?}
@@ -35,8 +34,7 @@ wherever it left off instead of starting over.
 
 | Stage | Who | What it produces |
 |---|---|---|
-| Intake | — (plain parsing) | Requirements text pulled from every source given |
-| Clarification | Requirements analyst, clarification specialist | Organized brief, project profile, open questions |
+| Intake | Requirements analyst | Requirements text pulled from every source, plus an organized brief and project profile |
 | User flows | User flow writer + flow reviewer | `user_flows.md` |
 | Test plan | Test plan author + plan reviewer | `test_plan.md` |
 | Test cases | Test case writer + case reviewer | Tagged, prioritized test case set |
@@ -88,9 +86,9 @@ gitignored and should never be committed.
 ## Running it
 
 ```bash
-python main.py --source ./requirements/spec.docx
-python main.py --source ./requirements/spec.pdf --source jira:PROJ-123
-python main.py --source ./requirements/bundle.zip
+python3 main.py --source ./requirements/spec.docx
+python3 main.py --source ./requirements/spec.pdf --source jira:PROJ-123
+python3 main.py --source ./requirements/bundle.zip
 ```
 
 Supported source formats: Word (`.docx`), PDF, HTML, Markdown, plain text,
@@ -98,23 +96,28 @@ JSON, XML, a zipped bundle of any of those, and `jira:<KEY>` to pull an
 epic (or a whole project, given a bare project key) straight from Jira —
 fill in the `jira` block in `config/credentials.yaml` first.
 
-If the clarification specialist raises questions, it pauses right there in
-the terminal and asks them one at a time — answer in your own words, the
-rest of the run picks them up automatically. Set `workflow.pause_for_clarifications: false`
-in `config/settings.yaml` to skip the pause and let downstream stages make
-their own reasonable call instead (they'll say so in the output where they do).
+The run doesn't stop to ask anything — where the requirements are silent or
+ambiguous, the requirements analyst flags it inline in the brief, and
+whichever agent hits that gap downstream states the assumption it made
+rather than picking a reading silently. Check the brief and the generated
+output for those notes if you want to go back and tighten the source
+requirements.
 
 A run that gets interrupted, or that hits the usage ceiling below, can be
 picked back up:
 
 ```bash
-python main.py --list-runs
-python main.py --resume <run_id>
+python3 main.py --list-runs
+python3 main.py --resume <run_id>
 ```
 
 Output lands in `output/<run_id>/` — `test_cases.xlsx`, `test_cases.csv`,
 `user_flows.md`, `test_plan.md`, `test_cases.md`, and a TestRail upload if
-that exporter's switched on.
+that exporter's switched on. The test plan and test cases are written to
+these files right after each one is produced, not batched up for the end
+of the run — if a run is interrupted partway through, whatever's already
+been generated is already sitting in `output/<run_id>/`, not just in the
+resumable state file.
 
 ## Keeping usage in check
 
@@ -157,14 +160,14 @@ about them is hardcoded into the agents themselves.
 ## Logs and where things are kept
 
 Every run writes a detailed log to `logs/run-<timestamp>.log` — the
-console only shows the current stage and the clarification prompts, so a
-run can be handed off for troubleshooting without re-running it. Run state
-is saved to `state/<run_id>.json` after every stage.
+console only shows the current stage, so a run can be handed off for
+troubleshooting without re-running it. Run state is saved to
+`state/<run_id>.json` after every stage.
 
 ## Running the test suite
 
 ```bash
-python -m unittest discover -s tests
+python3 -m unittest discover -s tests
 ```
 
 The pipeline test (`tests/test_pipeline_end_to_end.py`) runs the whole

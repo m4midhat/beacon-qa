@@ -2,9 +2,9 @@
 """Command-line entry point for Beacon QA.
 
 Examples:
-    python main.py --source ./requirements/spec.docx
-    python main.py --source ./requirements/spec.pdf --source jira:PROJ-123
-    python main.py --resume 3f9a21c8b4
+    python3 main.py --source ./requirements/spec.docx
+    python3 main.py --source ./requirements/spec.pdf --source jira:PROJ-123
+    python3 main.py --resume 3f9a21c8b4
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def main() -> None:
         for path in state.exported_files:
             print(f"  - {path}")
     if state.stage != "done":
-        print(f"Not finished — resume with: python main.py --resume {state.run_id}")
+        print(f"Not finished — resume with: python3 main.py --resume {state.run_id}")
 
 
 if __name__ == "__main__":

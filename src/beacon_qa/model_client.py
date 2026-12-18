@@ -29,6 +29,9 @@ def build_model_client(settings: Settings):
     return OllamaChatCompletionClient(
         model=settings.model_name,
         host=settings.ollama_host,
-        options={"temperature": settings.temperature},
+        # Ollama defaults new requests to a 2048-token context window
+        # regardless of what the model itself supports — without num_ctx
+        # here, a real requirements document gets silently truncated.
+        options={"temperature": settings.temperature, "num_ctx": settings.context_window_tokens},
         model_info=_DEFAULT_MODEL_INFO,
     )

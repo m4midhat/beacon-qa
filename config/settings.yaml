@@ -8,9 +8,14 @@ model:
   name: "llama3.1:8b"
   host: "http://localhost:11434"
   temperature: 0.2
-  # Context window to assume for the model, used only for the usage budget
-  # below — set it to whatever the tag above actually supports.
-  context_window_tokens: 32768
+  # Context window to hand the model for each conversation, and the figure
+  # the usage budget below is measured against — set it to whatever the tag
+  # above actually supports, and your machine's memory can hold. A batch of
+  # test cases with a few revision rounds can run long; too small a window
+  # here means Ollama truncates mid-response rather than erroring, which
+  # shows up as cases silently going missing. 65536 is comfortable for an 8B
+  # model on 16GB+ of memory — drop it if you're tight on RAM.
+  context_window_tokens: 65536
 
 session_budget:
   # Soft ceiling on how much of the model's context window one pipeline run
@@ -31,9 +36,6 @@ workflow:
   # distinctive so it never shows up by accident in generated content.
   completion_phrase: "BEACON_RUN_COMPLETE"
   max_turns: 40
-  # If true, a run that still has open clarification questions will pause
-  # and wait on stdin instead of guessing and moving on.
-  pause_for_clarifications: true
 
 exporters:
   excel: true
